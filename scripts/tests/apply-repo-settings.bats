@@ -32,7 +32,10 @@ if [[ " $* " == *" --input - "* ]]; then
     fi
   done
   url_slug=$(printf '%s' "$url_arg" | tr -cs 'a-zA-Z0-9_-' '_' | head -c 60)
-  cat > "$PAYLOAD_DIR/${url_slug}.json"
+  # Suffix with a per-call sequence number so repeated PATCHes to the same
+  # endpoint (core settings + each gated feature) do not overwrite each other.
+  seq=$(find "$PAYLOAD_DIR" -type f | wc -l | tr -d ' ')
+  cat > "$PAYLOAD_DIR/${url_slug}_${seq}.json"
   if [[ "$url_arg" == *check-suites/preferences* ]]; then
     # Echo the applied preferences the way the real check-suites/preferences
     # PATCH endpoint does, so the script can read back and verify them.
@@ -147,6 +150,55 @@ print("ok")
 PY
   [ "$status" -eq 0 ]
   [[ "$output" == "ok" ]]
+}
+
+# ── Licence-gated features are best-effort (compliance: issue #534) ───────────
+# On orgs without GitHub Secret Protection / Copilot secret scanning, enabling
+# secret_scanning_ai_detection (or non_provider_patterns) returns HTTP 422. That
+# must not abort the script before the check-suite and approval-policy steps.
+
+@test "core security PATCH does not include licence-gated secret scanning keys" {
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+
+  payload_file=$(grep -rl '"secret_scanning_push_protection"' "$PAYLOAD_DIR" 2>/dev/null | head -1)
+  [ -n "$payload_file" ]
+  run grep -c -e '"secret_scanning_ai_detection"' -e '"secret_scanning_non_provider_patterns"' "$payload_file"
+  [ "$output" = "0" ]
+}
+
+@test "script continues and warns when secret_scanning_ai_detection PATCH returns 422" {
+  cat > "$MOCK_BIN/gh" << 'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$CALLS_FILE"
+if [[ " $* " == *" --input - "* ]]; then
+  body=$(cat)
+  if [[ "$body" == *secret_scanning_ai_detection* || "$body" == *secret_scanning_non_provider_patterns* ]]; then
+    echo 'gh: Failed to toggle enablement of usage of an AI model to find secrets (HTTP 422)' >&2
+    exit 1
+  fi
+  if [[ " $* " == *check-suites/preferences* ]]; then
+    printf '{"preferences":{"auto_trigger_checks":[{"app_id":1236702,"setting":false},{"app_id":347564,"setting":false}]}}'
+  else
+    echo '{}'
+  fi
+elif [[ "$*" == *--jq* && "$*" == *security_and_analysis* ]]; then
+  printf '{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"},"secret_scanning_non_provider_patterns":{"status":"disabled"},"secret_scanning_ai_detection":{"status":"disabled"},"dependabot_security_updates":{"status":"enabled"}}'
+elif [[ "$*" == *fork-pr-contributor-approval* ]]; then
+  printf 'first_time_contributors_new_to_github\n'
+else
+  echo '{}'
+fi
+MOCK
+  chmod +x "$MOCK_BIN/gh"
+
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[WARN] secret_scanning_ai_detection could not be enabled"* ]]
+  [[ "$output" == *"[WARN] secret_scanning_ai_detection: disabled"* ]]
+  [[ "$output" == *"Done."* ]]
+  grep -q -- "-X PUT .*fork-pr-contributor-approval" "$CALLS_FILE"
 }
 
 # ── Verification output tests ─────────────────────────────────────────────────
