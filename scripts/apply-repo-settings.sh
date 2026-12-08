@@ -23,30 +23,44 @@ echo "Applying security and analysis settings for: $REPO"
 # have these features enabled.  The compliance audit checks these flags via
 # GET /repos/{owner}/{repo} and reports failures as GitHub Issues.
 #
-# NOTE: `secret_scanning_ai_detection` and `secret_scanning_non_provider_patterns`
-# are both GitHub Advanced Security (GHAS) gated features.  When the org has
-# `advanced_security_enabled_for_new_repositories=false`, the PATCH above
-# succeeds with HTTP 200, but the follow-up verification GET
-# (`gh api "repos/$REPO"`, see "Verifying applied settings…" below) silently
-# omits these keys from the `security_and_analysis` object — `check_setting`
-# will therefore report `unknown` for them, and the compliance audit reads the
-# same omitted state as `null`.  The corresponding findings cannot clear from
-# this script alone; an org admin must enable GHAS at the org level before
-# these settings can take effect.
-# See: https://github.com/combsmith/ContentTwin/issues/203 (secret_scanning_ai_detection)
-#      https://github.com/combsmith/ContentTwin/issues/287 (secret_scanning_non_provider_patterns)
-
+# Core settings — available on every plan, so a failure here is fatal.
 gh api -X PATCH "repos/$REPO" --input - <<'JSON'
 {
   "security_and_analysis": {
     "secret_scanning": {"status": "enabled"},
     "secret_scanning_push_protection": {"status": "enabled"},
-    "secret_scanning_non_provider_patterns": {"status": "enabled"},
-    "secret_scanning_ai_detection": {"status": "enabled"},
     "dependabot_security_updates": {"status": "enabled"}
   }
 }
 JSON
+
+# Licence-gated settings — best-effort, one PATCH per feature.
+#
+# NOTE: `secret_scanning_ai_detection` (Copilot secret scanning) and
+# `secret_scanning_non_provider_patterns` require a GitHub Secret Protection /
+# Advanced Security licence (and Copilot for AI detection).  On orgs without it
+# (e.g. the `team` plan with `advanced_security_enabled_for_new_repositories=false`)
+# GitHub rejects the PATCH with HTTP 422 ("Failed to toggle enablement of usage
+# of an AI model to find secrets" / "Failed to toggle lower confidence patterns
+# enablement"), and `GET /repos/{owner}/{repo}` reports the keys as `disabled`.
+# A single combined PATCH would therefore fail as a whole and, under `set -e`,
+# abort this script before the remaining steps run.  Each gated feature is
+# PATCHed on its own and a failure only warns.  The corresponding compliance
+# findings cannot clear from this script alone; an org admin must enable the
+# licence at the org level first.
+# See: https://github.com/combsmith/ContentTwin/issues/534 (secret_scanning_ai_detection)
+#      https://github.com/combsmith/ContentTwin/issues/287 (secret_scanning_non_provider_patterns)
+GATED_SETTINGS=(
+  "secret_scanning_non_provider_patterns"
+  "secret_scanning_ai_detection"
+)
+
+for key in "${GATED_SETTINGS[@]}"; do
+  if ! printf '{"security_and_analysis":{"%s":{"status":"enabled"}}}' "$key" |
+    gh api -X PATCH "repos/$REPO" --input - >/dev/null; then
+    echo "  [WARN] $key could not be enabled (requires an org-level GitHub Secret Protection / Copilot licence); continuing"
+  fi
+done
 
 echo "Verifying applied settings..."
 
