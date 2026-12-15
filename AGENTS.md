@@ -25,10 +25,6 @@ scripts/
   apply-repo-settings.sh          # Applies security_and_analysis settings via GitHub API
   setup-rulesets.sh               # Configures branch protection rulesets
 .github/
-  scripts/                        # GitHub Actions helper scripts
-    apply-code-quality-ruleset.sh
-    apply-repo-settings.sh
-    apply-secret-scanning-ai-detection.sh
   workflows/
     ci.yml                        # Runs ShellCheck + shfmt on every PR
     ...
