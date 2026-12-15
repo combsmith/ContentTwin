@@ -15,8 +15,7 @@ ContentTwin is a repository security and analysis settings automation tool — a
 
 - **Runtime:** Bash
 - **Framework:** GitHub CLI (`gh`) for GitHub API operations
-- **Testing:** ShellCheck (linting) · `shfmt` (formatting) — both enforced as CI gates
-- **Linting:** ShellCheck (zero warnings required)
+- **Code Quality:** ShellCheck (linting) and shfmt (formatting) — both enforced as CI gates
 - **Key tools:** `gh` CLI (required, with repo admin scope)
 
 ## Project Structure
