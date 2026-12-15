@@ -37,19 +37,22 @@ scripts/
 ## Local Dev Commands
 
 - Lint:    `shellcheck scripts/*.sh`
-- Format:  `shfmt -l -w scripts/`
+- Format:  `shfmt -i 2 -l -w scripts/`
+- Test:    `bats scripts/tests/`
 - Run:     `bash scripts/apply-repo-settings.sh` (requires `gh` auth with repo admin scope)
 
 ## Required Environment Variables
 
 - `GITHUB_TOKEN`: GitHub PAT with `repo` administration scope (or `gh auth login` interactively)
+- `GH_PAT`: fine-grained token with Administration and Checks write permissions; required for the full run of `apply-repo-settings.sh` (the check-suite preferences request fails with a classic PAT, and the script exits before the fork-PR policy update)
 - `GITHUB_REPOSITORY`: Target repo in `owner/repo` format (defaults to `combsmith/ContentTwin`)
 
 ## Testing Framework
 
-- Runner: ShellCheck — static analysis enforced as a required CI check
-- Format: `shfmt` — format check enforced as a required CI check
-- Coverage: N/A — scripts are validated by running against the target repository
+- Runner: bats (`bats scripts/tests/`) — required CI check (`Test`)
+- Lint: ShellCheck — static analysis enforced as a required CI check
+- Format: `shfmt` — format check (`shfmt -i 2`) enforced as a required CI check
+- Coverage: N/A — scripts are additionally validated by running against the target repository
 - Mutation testing: not configured
 
 ## Repo-Specific Overrides
