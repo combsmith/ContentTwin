@@ -35,7 +35,7 @@ EXISTING_ID=$(gh api "repos/$REPO/rulesets" \
 #
 # Contexts used here:
 #   SonarCloud                       – SonarCloud quality gate
-#   Analyze (actions)                – CodeQL security analysis (github/codeql-action)
+#   CodeQL / CodeQL                  – CodeQL advanced setup gate (org reusable workflow)
 #   Lint                             – ESLint / code style
 #   Format                           – Prettier / formatting
 #   agent-shield / AgentShield       – AgentShield AI security check
@@ -57,7 +57,7 @@ PAYLOAD='{
       "parameters": {
         "required_status_checks": [
           { "context": "SonarCloud" },
-          { "context": "Analyze (actions)" },
+          { "context": "CodeQL / CodeQL" },
           { "context": "Lint" },
           { "context": "Format" },
           { "context": "agent-shield / AgentShield" },
