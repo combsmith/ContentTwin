@@ -41,6 +41,6 @@ jobs:
     if: >-
       github.event.check_run.conclusion == 'failure' &&
       !startsWith(github.event.check_run.name, 'CI Failure Analyst')
-    uses: combsmith/.github-private/.github/workflows/ci-failure-analyst-reusable.yml@a0b94b39fc4d30ccef66462748d92e0defaf6c6b # main
+    uses: combsmith/.github-private/.github/workflows/ci-failure-analyst-reusable.yml@a52928bb5ce8e1c7daa1e36506b16aa008d0dffb # main
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
